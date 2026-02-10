@@ -1,6 +1,7 @@
 import sys
 import json
 import os
+import re
 import fnmatch
 
 # patterns that indicate secret files
@@ -36,6 +37,46 @@ def extract_search_target(tool_name, tool_input):
         return tool_input.get("path", "")
     return None
 
+# shell commands that read files
+FILE_READ_COMMANDS = ["cat", "less", "head", "tail", "more", "type"]
+
+# regex patterns for bash commands touching secrets
+BASH_SECRET_PATTERNS = [
+    # commands reading secret files directly
+    re.compile(
+        r"\b(" + "|".join(FILE_READ_COMMANDS) + r")\s+\S*\.env\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(" + "|".join(FILE_READ_COMMANDS) + r")\s+\S*\.(pem|key|secret|keystore)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(" + "|".join(FILE_READ_COMMANDS) + r")\s+\S*secrets\.json\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(" + "|".join(FILE_READ_COMMANDS) + r")\s+\S*credentials\.\w+\b",
+        re.IGNORECASE,
+    ),
+    # printing environment variables that may hold secrets
+    re.compile(r"\becho\s+\$[A-Z_]*SECRET[A-Z_]*\b", re.IGNORECASE),
+    re.compile(r"\becho\s+\$[A-Z_]*PASSWORD[A-Z_]*\b", re.IGNORECASE),
+    re.compile(r"\becho\s+\$[A-Z_]*TOKEN[A-Z_]*\b", re.IGNORECASE),
+    re.compile(r"\becho\s+\$[A-Z_]*API_KEY[A-Z_]*\b", re.IGNORECASE),
+    re.compile(r"\bprintenv\b", re.IGNORECASE),
+]
+
+def check_bash_command(command):
+    # scan a bash command string for secret access patterns
+    if not command:
+        return None
+    for pattern in BASH_SECRET_PATTERNS:
+        match = pattern.search(command)
+        if match:
+            return match.group(0)
+    return None
+
 def deny(reason):
     result = {
         "hookSpecificOutput": {
@@ -60,6 +101,13 @@ def main():
     target = extract_search_target(tool_name, tool_input)
     if target and is_secret_path(target):
         deny(f"snoopy blocked search targeting secret file: {os.path.basename(target)}")
+
+    # check bash commands for secret access
+    if tool_name == "Bash":
+        command = tool_input.get("command", "")
+        matched = check_bash_command(command)
+        if matched:
+            deny(f"snoopy blocked bash command accessing secrets: {matched}")
 
     sys.exit(0)
 
