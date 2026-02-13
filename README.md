@@ -1,41 +1,44 @@
 # snoopy
 
-secret sentinel plugin for claude code. prevents credential leakage by blocking reads to .env files and other secret files before they reach the model context.
+I found that sometimes Claude Code reads whatever it wants. It'll open my `.env`, scan my `.pem` files, grep through my credentials. 
 
-## the problem
+Once a secret hits the context window, it's in the prompt being sent to Anthropic's servers and I am not a huge fant of that. I like control (that sounds crazy, but you know what I mean)
 
-claude code tools can read any file on disk, including `.env`, `.pem`, `.key`, and other files containing secrets. once a secret enters the context window, it can be inadvertently echoed back, logged, or sent to external services. this is a known risk (github #9637, CVE-2025-55284).
+Load the plugin when starting Claude:
 
-## how it works
-
-snoopy installs a PreToolUse hook that intercepts file-access tools before they execute. when a tool attempts to read, edit, write, search, or glob a file matching a secret pattern, snoopy denies the operation with a clear reason.
-
-intercepted tools: `Read`, `Edit`, `Write`, `Glob`, `Grep`, `Bash`
-
-### file patterns blocked
-
-- `.env`, `.env.*`, `.env.local`, `.env.production`, etc.
-- `*.pem`, `*.key`
-- `secrets.json`
-- `credentials.*`
-- `*.secret`, `*.keystore`
-
-### bash command scanning
-
-snoopy also scans bash commands for attempts to read secret files via shell commands like `cat`, `less`, `head`, `tail`, `more`, and `type`. it also blocks `echo $SECRET_*`, `echo $PASSWORD_*`, `echo $TOKEN_*`, `echo $API_KEY_*`, and `printenv`.
-
-## installation
-
-```bash
+```
 claude --plugin-dir /path/to/snoopy
 ```
 
-## what happens when something is blocked
+## How it works
 
-the tool call is denied and claude receives a message like:
+Snoopy installs a PreToolUse hook that fires before every tool call. If Claude tries to read, edit, search, or glob a file that matches a secret pattern, the operation gets denied.
 
+## What gets blocked
+
+**Files:**
+- `.env`, `.env.*`, `.env.local`, `.env.production`
+- `*.pem`, `*.key`
+- `secrets.json`, `credentials.*`
+- `*.secret`, `*.keystore`
+
+**Bash commands:**
+- `cat .env`, `head credentials.json`, `tail secrets.key`, etc.
+- `echo $SECRET_*`, `echo $API_KEY_*`, `printenv`
+
+![blocked](images/blocked.png)
+
+## Managing patterns
+
+Type `/guard` to open the interactive picker. It scans the project for sensitive files and lets you block, allow, or remove patterns you want!
+
+![dashboard](images/dashboard.png)
+
+You can also be boring and edit `~/.snoopy/config.json` directly:
+
+```json
+{
+  "blocked": [".env", ".env.*", "*.pem", "*.key", "secrets.json", "credentials.*", "*.secret", "*.keystore"],
+  "allowed": [".env.example", ".env.template", ".env.sample"]
+}
 ```
-snoopy blocked access to secret file: .env.production
-```
-
-no secret content ever enters the context window.

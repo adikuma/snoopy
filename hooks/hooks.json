@@ -1,9 +1,15 @@
 {
-  "hooks": [
-    {
-      "event": "PreToolUse",
-      "matcher": "Read|Glob|Grep|Bash|Edit|Write",
-      "command": "python ${CLAUDE_PLUGIN_ROOT}/hooks/guard.py"
-    }
-  ]
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Read|Glob|Grep|Bash|Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python ${CLAUDE_PLUGIN_ROOT}/hooks/guard.py"
+          }
+        ]
+      }
+    ]
+  }
 }

@@ -1,0 +1,8 @@
+[project]
+name = "snoopy"
+version = "0.1.0"
+description = "secret sentinel for claude code"
+requires-python = ">=3.11"
+dependencies = [
+    "fastmcp>=2.14.5",
+]

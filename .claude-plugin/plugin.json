@@ -1,6 +1,6 @@
 {
   "name": "snoopy",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "prevents claude code from reading .env files and leaking credentials",
-  "hooks": "./hooks/hooks.json"
+  "mcpServers": "./.mcp.json"
 }
